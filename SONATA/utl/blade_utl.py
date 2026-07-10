@@ -114,7 +114,12 @@ def interp_airfoil_position(airfoil_position, airfoils, grid_loc, f_chord=None, 
     # TBD: Extrapolation
     if grid_loc in airfoil_position[0]:
         afname = airfoil_position[1][airfoil_position[0].index(grid_loc)]
-        return next((x for x in airfoils if x.name == afname), None)
+        af = next((x for x in airfoils if x.name == afname), None)
+        # Route through transformed() (self-blend, k=0) rather than returning af as-is:
+        # this puts it through the same normalize_points/flip-orientation pipeline used
+        # for every interpolated station, so a span range holding one airfoil constant
+        # doesn't produce a differently-ordered/parameterized shape at its boundaries.
+        return af.transformed(af, 0.0)
 
     # find closest value:
     min_idx = np.argmin([abs(x - grid_loc) for x in airfoil_position[0]])
@@ -134,7 +139,7 @@ def interp_airfoil_position(airfoil_position, airfoils, grid_loc, f_chord=None, 
     af2 = next((x for x in airfoils if x.name == iv_af[1]), None)
 
     if af1 == af2:
-        return af1
+        return af1.transformed(af1, 0.0)
 
     # Extract chord values if function provided
     if f_chord is not None:

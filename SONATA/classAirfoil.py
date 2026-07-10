@@ -21,6 +21,18 @@ from SONATA.utl.trsf import trsf_af_to_blfr
 if __name__ == "__main__":
     os.chdir("..")
 
+# Fixed resample density for Airfoil.interpolate_shapes()/normalize_points() (also used
+# transitively by interpolate_chord_scaled(), which calls transformed() internally).
+# Using a constant here (instead of max(len(af1), len(af2)), which varies per airfoil
+# pairing) ensures every station - whether blended between two named airfoils or
+# returned as a single named airfoil unchanged across a span range - is represented on
+# the identical arc-length parameterization. Without this, a station just outside a
+# "same airfoil held constant" span window is a resampled/reoriented version of that
+# airfoil, while stations inside the window use its raw, differently-ordered
+# coordinates, producing a sharp leading-edge kink at the window boundary. 400
+# comfortably exceeds this repo's largest native airfoil point count (399) so no
+# airfoil is ever downsampled.
+AIRFOIL_INTERP_NPTS = 400
 
 
 class Airfoil(object):
@@ -172,17 +184,24 @@ class Airfoil(object):
             return False
 
     def normalize_points(self, shape, num_points):
-        """Normalize the number of points in the shape to num_points."""
+        """Resample shape to num_points, uniformly by arc length (not by raw index),
+        so shapes with different native point counts or point-density distributions
+        land on a consistent geometric parameterization."""
         x = shape[:, 0]
         y = shape[:, 1]
 
-        # Parameterize the original shape
-        t = np.linspace(0, 1, len(x))
-        t_new = np.linspace(0, 1, num_points)
+        # Parameterize the original shape by cumulative arc length, normalized to [0, 1]
+        d = np.hypot(np.diff(x), np.diff(y))
+        s = np.concatenate(([0.0], np.cumsum(d)))
+        if s[-1] == 0:
+            s_new = np.zeros(num_points)
+        else:
+            s = s / s[-1]
+            s_new = np.linspace(0, 1, num_points)
 
         # Interpolate x and y coordinates
-        x_new = np.interp(t_new, t, x)
-        y_new = np.interp(t_new, t, y)
+        x_new = np.interp(s_new, s, x)
+        y_new = np.interp(s_new, s, y)
 
         return np.vstack((x_new, y_new)).T
 
@@ -193,9 +212,8 @@ class Airfoil(object):
             af1 = np.flip(af1,0)
         if np.mean(af2[int(len(af2)*1/6):int(len(af2)*1/3), 1]) < 0:
             af2 = np.flip(af2,0)
-        num_points = max(len(af1), len(af2))
-        af1 = self.normalize_points(af1, num_points)
-        af2 = self.normalize_points(af2, num_points)
+        af1 = self.normalize_points(af1, AIRFOIL_INTERP_NPTS)
+        af2 = self.normalize_points(af2, AIRFOIL_INTERP_NPTS)
 
         # Interpolate between shapes
         interpolated_shape = (1 - t) * af1 + t * af2
