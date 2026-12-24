@@ -241,6 +241,15 @@ class Blade(Component):
 
             self.read_yaml(yml.get('components').get('blade'), airfoils, **kwargs)
 
+        elif 'weis_dict' in kwargs:
+            yml = kwargs.get('weis_dict')
+            self.name = yml.get('name')
+
+            airfoils = [Airfoil(af) for af in yml.get('airfoils')]
+            self.materials = read_materials(yml.get('materials'))
+
+            self.read_yaml(yml.get('components').get('blade'), airfoils, **kwargs)
+
 
     # def __init__(self, *args, **kwargs):
         # super().__init__(*args, **kwargs)
