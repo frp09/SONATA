@@ -524,7 +524,9 @@ class Blade(Component):
                                          tmp_soy[:,0], arr[:,0], cs_pos))))
 
         # nondimensional pitch axis, used to align the airfoils when interpolating
-        f_pa = lambda x: self.f_soy(x) / self.f_chord(x)
+        def f_pa(x):
+            return self.f_soy(x) / self.f_chord(x)
+
         self.airfoils = np.asarray([[x, interp_airfoil_position(airfoil_position, airfoils, x, f_chord=self.f_chord, f_pa=f_pa)] for x in x])
         self.blade_ref_axis = np.hstack((np.expand_dims(x, axis=1), self.f_blade_ref_axis.interpolate(x)[0]))
         self.beam_ref_axis = np.hstack((np.expand_dims(x, axis=1), self.f_beam_ref_axis.interpolate(x)[0]))
