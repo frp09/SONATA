@@ -18,6 +18,7 @@ dependencies:
   - pre-commit
   - spyder
   - pip:
+    - numpy<2  # FEniCS and petsc4py are built against NumPy 1
     - shapely
     - triangle
     - windIO >=2.0,<3.0
