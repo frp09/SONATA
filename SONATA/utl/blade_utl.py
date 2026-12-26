@@ -116,9 +116,8 @@ def interp_airfoil_position(airfoil_position, airfoils, grid_loc, f_chord=None, 
         afname = airfoil_position[1][airfoil_position[0].index(grid_loc)]
         af = next((x for x in airfoils if x.name == afname), None)
         # Route through transformed() (self-blend, k=0) rather than returning af as-is:
-        # this puts it through the same normalize_points/flip-orientation pipeline used
-        # for every interpolated station, so a span range holding one airfoil constant
-        # doesn't produce a differently-ordered/parameterized shape at its boundaries.
+        # this gives it the same point order as every interpolated station, so a span range
+        # holding one airfoil constant has no leading-edge kink at its boundaries.
         return af.transformed(af, 0.0)
 
     # find closest value:

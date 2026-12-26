@@ -21,17 +21,11 @@ from SONATA.utl.trsf import trsf_af_to_blfr
 if __name__ == "__main__":
     os.chdir("..")
 
-# Fixed resample density for Airfoil.interpolate_shapes()/normalize_points() (also used
-# transitively by interpolate_chord_scaled(), which calls transformed() internally).
-# Using a constant here (instead of max(len(af1), len(af2)), which varies per airfoil
-# pairing) ensures every station - whether blended between two named airfoils or
-# returned as a single named airfoil unchanged across a span range - is represented on
-# the identical arc-length parameterization. Without this, a station just outside a
-# "same airfoil held constant" span window is a resampled/reoriented version of that
-# airfoil, while stations inside the window use its raw, differently-ordered
-# coordinates, producing a sharp leading-edge kink at the window boundary. 400
-# comfortably exceeds this repo's largest native airfoil point count (399) so no
-# airfoil is ever downsampled.
+# Fixed resample density for blending two different airfoils in Airfoil.interpolate_shapes()
+# (also used by interpolate_chord_scaled(), which calls transformed() internally).
+# A constant, instead of max(len(af1), len(af2)), puts all blended stations on the same
+# arc-length parameterization. 400 exceeds this repo's largest native airfoil point count
+# (399), so no airfoil is downsampled.
 AIRFOIL_INTERP_NPTS = 400
 
 
@@ -212,8 +206,10 @@ class Airfoil(object):
             af1 = np.flip(af1,0)
         if np.mean(af2[int(len(af2)*1/6):int(len(af2)*1/3), 1]) < 0:
             af2 = np.flip(af2,0)
-        af1 = self.normalize_points(af1, AIRFOIL_INTERP_NPTS)
-        af2 = self.normalize_points(af2, AIRFOIL_INTERP_NPTS)
+        # An airfoil held constant keeps its own points, resampling would cut its corners
+        if not np.array_equal(af1, af2):
+            af1 = self.normalize_points(af1, AIRFOIL_INTERP_NPTS)
+            af2 = self.normalize_points(af2, AIRFOIL_INTERP_NPTS)
 
         # Interpolate between shapes
         interpolated_shape = (1 - t) * af1 + t * af2
